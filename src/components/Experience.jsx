@@ -142,7 +142,7 @@ export default function Experience() {
               {/* Award Content Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
                 {/* Official Poster Preview */}
-                <div className="sm:col-span-5 relative group/img cursor-pointer" onClick={() => setShowAwardModal(true)}>
+                <div className="sm:col-span-5 relative group/img cursor-pointer" data-cursor="view" onClick={() => setShowAwardModal(true)}>
                   <div className="aspect-[9/16] rounded-2xl overflow-hidden border-2 border-amber-400/40 shadow-xl relative">
                     <img src={awardImg} alt="Best Volunteer Award Poster" className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500" />
                     <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center">

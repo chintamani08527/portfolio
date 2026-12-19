@@ -92,6 +92,7 @@ export default function Projects() {
               <motion.div
                 whileHover={{ scale: 1.03, rotate: 1 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                data-cursor="view"
                 className="w-full max-w-sm rounded-2xl bg-slate-950 border border-sky-400/50 p-6 shadow-2xl relative overflow-hidden group/card cursor-pointer"
                 onClick={() => window.open(projectUrl, '_blank')}
               >
