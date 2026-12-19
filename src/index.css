@@ -28,8 +28,8 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Hide default cursor on devices supporting fine pointer when custom cursor is active */
-  @media (pointer: fine) {
+  /* Hide default cursor on devices supporting a fine pointer when custom cursor is active */
+  @media (any-pointer: fine) {
     .custom-cursor-active,
     .custom-cursor-active * {
       cursor: none !important;

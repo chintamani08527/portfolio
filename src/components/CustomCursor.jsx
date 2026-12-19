@@ -7,26 +7,26 @@ const CURSOR_STATE_MAP = {
 };
 
 export default function CustomCursor() {
-  const dotRef = useRef(null);
+  const arrowRef = useRef(null);
   const ringRef = useRef(null);
 
   const [cursorState, setCursorState] = useState('default'); // 'default' | 'pointer' | 'view'
   const [isEnabled, setIsEnabled] = useState(() =>
     typeof window !== 'undefined'
-      ? window.matchMedia('(pointer: fine) and (hover: hover)').matches &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? window.matchMedia('(any-pointer: fine)').matches
       : false
   );
 
   const cursorStateRef = useRef('default');
   const isVisibleRef = useRef(false);
+  const isTouchRef = useRef(false);
 
   useEffect(() => {
-    const pointerQuery = window.matchMedia('(pointer: fine) and (hover: hover)');
+    const pointerQuery = window.matchMedia('(any-pointer: fine)');
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const updateEnabled = () => {
-      const enabled = pointerQuery.matches && !motionQuery.matches;
+      const enabled = pointerQuery.matches;
       setIsEnabled(enabled);
       if (!enabled) {
         document.body.classList.remove('custom-cursor-active');
@@ -35,13 +35,11 @@ export default function CustomCursor() {
     };
 
     pointerQuery.addEventListener('change', updateEnabled);
-    motionQuery.addEventListener('change', updateEnabled);
 
     if (!isEnabled) {
       document.body.classList.remove('custom-cursor-active');
       return () => {
         pointerQuery.removeEventListener('change', updateEnabled);
-        motionQuery.removeEventListener('change', updateEnabled);
       };
     }
 
@@ -54,11 +52,12 @@ export default function CustomCursor() {
 
     const setElementsVisible = (visible) => {
       const opacity = visible ? '1' : '0';
+      if (arrowRef.current) arrowRef.current.style.opacity = opacity;
       if (ringRef.current) ringRef.current.style.opacity = opacity;
-      if (dotRef.current) dotRef.current.style.opacity = opacity;
     };
 
     const showCursor = () => {
+      if (isTouchRef.current) return;
       if (!isVisibleRef.current) {
         isVisibleRef.current = true;
         document.body.classList.add('custom-cursor-active');
@@ -99,13 +98,13 @@ export default function CustomCursor() {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      // Frame-rate-independent exponential smoothing for silky glide on 60Hz–240Hz displays
-      const alpha = 1 - Math.exp(-18 * dt);
+      // Instant sync when reduced-motion is preferred; otherwise silky frame-rate-independent glide
+      const alpha = motionQuery.matches ? 1 : 1 - Math.exp(-20 * dt);
       ringX += (mouseX - ringX) * alpha;
       ringY += (mouseY - ringY) * alpha;
 
-      if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
+      if (arrowRef.current) {
+        arrowRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
       }
       if (ringRef.current) {
         ringRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
@@ -131,15 +130,22 @@ export default function CustomCursor() {
       }
     };
 
-    const handleMouseMove = (e) => {
+    const handlePointerMove = (e) => {
+      if (e.pointerType === 'touch') {
+        isTouchRef.current = true;
+        hideCursor();
+        return;
+      }
+
+      isTouchRef.current = false;
       mouseX = e.clientX;
       mouseY = e.clientY;
 
       if (!isVisibleRef.current) {
         ringX = mouseX;
         ringY = mouseY;
-        if (dotRef.current) {
-          dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
+        if (arrowRef.current) {
+          arrowRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
         }
         if (ringRef.current) {
           ringRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
@@ -156,19 +162,26 @@ export default function CustomCursor() {
       }
     };
 
-    const handleMouseDown = () => {
+    const handleTouchStart = () => {
+      isTouchRef.current = true;
+      hideCursor();
+    };
+
+    const handlePointerDown = (e) => {
+      if (e.pointerType === 'touch') return;
+      if (arrowRef.current) arrowRef.current.dataset.pressed = 'true';
       if (ringRef.current) ringRef.current.dataset.pressed = 'true';
-      if (dotRef.current) dotRef.current.dataset.pressed = 'true';
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
+      if (arrowRef.current) arrowRef.current.dataset.pressed = 'false';
       if (ringRef.current) ringRef.current.dataset.pressed = 'false';
-      if (dotRef.current) dotRef.current.dataset.pressed = 'false';
     };
 
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('mousedown', handleMouseDown, { passive: true });
-    window.addEventListener('mouseup', handleMouseUp, { passive: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp, { passive: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
     document.documentElement.addEventListener('mouseleave', hideCursor);
     document.documentElement.addEventListener('mouseenter', showCursor);
 
@@ -176,10 +189,10 @@ export default function CustomCursor() {
       if (animFrameId !== null) cancelAnimationFrame(animFrameId);
       document.body.classList.remove('custom-cursor-active');
       pointerQuery.removeEventListener('change', updateEnabled);
-      motionQuery.removeEventListener('change', updateEnabled);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('touchstart', handleTouchStart);
       document.documentElement.removeEventListener('mouseleave', hideCursor);
       document.documentElement.removeEventListener('mouseenter', showCursor);
     };
@@ -188,14 +201,14 @@ export default function CustomCursor() {
   if (!isEnabled) return null;
 
   const ringClasses = {
-    default: 'w-7 h-7 border border-sky-400/60 bg-sky-400/5',
-    pointer: 'w-11 h-11 border-[1.5px] border-sky-400 bg-sky-400/15 shadow-lg shadow-sky-500/20',
-    view: 'w-16 h-16 border border-sky-300 bg-blue-600/90 shadow-xl shadow-blue-500/35',
+    default: 'w-8 h-8 border border-sky-400/35 bg-sky-400/5',
+    pointer: 'w-11 h-11 border-[1.5px] border-sky-400/80 bg-sky-400/15 shadow-lg shadow-sky-500/20',
+    view: 'w-16 h-16 border border-sky-300 bg-blue-600/95 shadow-xl shadow-blue-500/35',
   };
 
   return (
     <>
-      {/* Smooth trailing outer ring */}
+      {/* Smooth trailing outer halo / VIEW badge */}
       <div
         ref={ringRef}
         data-pressed="false"
@@ -214,23 +227,36 @@ export default function CustomCursor() {
         </div>
       </div>
 
-      {/* Zero-lag inner precision dot */}
+      {/* Zero-lag custom precision arrow pointer */}
       <div
-        ref={dotRef}
+        ref={arrowRef}
         data-pressed="false"
         aria-hidden="true"
         className="group fixed top-0 left-0 pointer-events-none z-[9999] transition-opacity duration-150"
         style={{ willChange: 'transform', transform: 'translate3d(-100px, -100px, 0)', opacity: 0 }}
       >
         <div
-          className={`-translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height,opacity,transform] duration-150 ease-out group-data-[pressed=true]:scale-125 ${
-            cursorState === 'view'
-              ? 'w-0 h-0 opacity-0'
-              : cursorState === 'pointer'
-              ? 'w-2 h-2 bg-white opacity-100 shadow-sm shadow-sky-400'
-              : 'w-1.5 h-1.5 bg-sky-400 opacity-100'
+          className={`-translate-x-[2px] -translate-y-[2px] transition-[transform,opacity] duration-150 ease-out group-data-[pressed=true]:scale-90 ${
+            cursorState === 'view' ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
           }`}
-        />
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="drop-shadow-[0_2px_8px_rgba(56,189,248,0.45)]"
+          >
+            <path
+              d="M2.5 2.5L9.8 20.5L12.7 13.3L19.9 10.4L2.5 2.5Z"
+              fill={cursorState === 'pointer' ? '#38BDF8' : '#F8FAFC'}
+              stroke="#050814"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </div>
     </>
   );
